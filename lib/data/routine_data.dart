@@ -1,0 +1,483 @@
+import 'package:flutter/material.dart';
+import '../models/routine.dart';
+import '../models/equipment.dart';
+
+/// Seed routines shipped with the app, covering all major muscle groups.
+/// Each step is tagged with a [MovementAnim] so the player can show the moving
+/// figure, and a MET for calorie estimation.
+class RoutineData {
+  RoutineData._();
+
+  static const List<Routine> workouts = [
+    // ---------------- FULL BODY ----------------
+    Routine(
+      id: 'full_body_quick',
+      title: 'Full-Body Quick Start',
+      subtitle: 'No equipment • wake the whole body up',
+      difficulty: Difficulty.beginner,
+      icon: Icons.bolt_rounded,
+      muscleFocus: 'Full body',
+      steps: [
+        ExerciseStep(
+          name: 'March in place',
+          instruction: 'Lift the knees, swing the arms, get the blood moving.',
+          focus: 'Warm-up',
+          durationSec: 40,
+          anim: MovementAnim.march,
+        ),
+        ExerciseStep(
+          name: 'Bodyweight squats',
+          instruction: 'Sit back into the hips, chest tall, knees over toes.',
+          focus: 'Legs & glutes',
+          reps: 12,
+          sets: 2,
+          suggestedWeight: 'Bodyweight',
+          anim: MovementAnim.squat,
+        ),
+        ExerciseStep.rest(),
+        ExerciseStep(
+          name: 'Knee push-ups',
+          instruction: 'Lower with control, elbows about 45 degrees.',
+          focus: 'Chest & triceps',
+          reps: 10,
+          sets: 2,
+          suggestedWeight: 'Bodyweight',
+          anim: MovementAnim.pushUp,
+        ),
+        ExerciseStep.rest(),
+        ExerciseStep(
+          name: 'Plank hold',
+          instruction: 'Straight line head to heels, brace the core.',
+          focus: 'Core',
+          durationSec: 30,
+          anim: MovementAnim.plank,
+        ),
+        ExerciseStep(
+          name: 'Glute bridges',
+          instruction: 'Drive through the heels, squeeze at the top.',
+          focus: 'Glutes & lower back',
+          reps: 15,
+          anim: MovementAnim.bridge,
+        ),
+        ExerciseStep(
+          name: 'Cool-down stretch',
+          instruction: 'Reach for the toes, then open the chest. Slow breaths.',
+          focus: 'Recovery',
+          durationSec: 40,
+          anim: MovementAnim.forwardFold,
+        ),
+      ],
+    ),
+
+    // ---------------- LEGS ----------------
+    Routine(
+      id: 'legs_power',
+      title: 'Leg Day',
+      subtitle: 'Quads, glutes & hamstrings',
+      difficulty: Difficulty.intermediate,
+      icon: Icons.directions_run_rounded,
+      muscleFocus: 'Legs',
+      steps: [
+        ExerciseStep(
+          name: 'March in place',
+          instruction: 'Warm the legs and hips up.',
+          focus: 'Warm-up',
+          durationSec: 30,
+          anim: MovementAnim.march,
+        ),
+        ExerciseStep(
+          name: 'Squats',
+          instruction: 'Deep and controlled, drive through the heels.',
+          focus: 'Legs & glutes',
+          reps: 15,
+          sets: 3,
+          anim: MovementAnim.squat,
+          usesWeight: true,
+        ),
+        ExerciseStep.rest(),
+        ExerciseStep(
+          name: 'Reverse lunges',
+          instruction: 'Step back, drop the knee, stay tall.',
+          focus: 'Quads & glutes',
+          reps: 12,
+          sets: 2,
+          anim: MovementAnim.squat,
+          usesWeight: true,
+        ),
+        ExerciseStep.rest(),
+        ExerciseStep(
+          name: 'Glute bridges',
+          instruction: 'Squeeze hard at the top, pause a beat.',
+          focus: 'Glutes & hamstrings',
+          reps: 20,
+          anim: MovementAnim.bridge,
+        ),
+        ExerciseStep(
+          name: 'Calf raises',
+          instruction: 'Up onto the toes, slow on the way down.',
+          focus: 'Legs',
+          reps: 20,
+          anim: MovementAnim.standingArms,
+        ),
+        ExerciseStep(
+          name: 'Quad & hip stretch',
+          instruction: 'Ease out the legs. Breathe slowly.',
+          focus: 'Recovery',
+          durationSec: 40,
+          anim: MovementAnim.forwardFold,
+        ),
+      ],
+    ),
+
+    // ---------------- CHEST & ARMS ----------------
+    Routine(
+      id: 'chest_arms',
+      title: 'Chest & Arms',
+      subtitle: 'Push strength • dumbbells optional',
+      difficulty: Difficulty.intermediate,
+      icon: Icons.sports_mma_rounded,
+      muscleFocus: 'Chest & arms',
+      steps: [
+        ExerciseStep(
+          name: 'Arm circles',
+          instruction: 'Loosen the shoulders both directions.',
+          focus: 'Warm-up',
+          durationSec: 30,
+          anim: MovementAnim.standingArms,
+        ),
+        ExerciseStep(
+          name: 'Push-ups',
+          instruction: 'Full or knee — lower with control.',
+          focus: 'Chest & triceps',
+          reps: 12,
+          sets: 3,
+          anim: MovementAnim.pushUp,
+        ),
+        ExerciseStep.rest(),
+        ExerciseStep(
+          name: 'Chest press',
+          instruction: 'Press up strong, control the way down.',
+          focus: 'Chest & shoulders',
+          reps: 12,
+          sets: 3,
+          suggestedWeight: '5–8 kg',
+          anim: MovementAnim.pushUp,
+          usesWeight: true,
+        ),
+        ExerciseStep.rest(),
+        ExerciseStep(
+          name: 'Bicep curls',
+          instruction: 'Elbows pinned, no swinging.',
+          focus: 'Biceps',
+          reps: 12,
+          sets: 3,
+          suggestedWeight: '4–6 kg',
+          anim: MovementAnim.standingArms,
+          usesWeight: true,
+        ),
+        ExerciseStep(
+          name: 'Triceps dips',
+          instruction: 'Use a chair, lower the hips, press back up.',
+          focus: 'Triceps',
+          reps: 12,
+          anim: MovementAnim.standingArms,
+        ),
+        ExerciseStep(
+          name: 'Chest opener stretch',
+          instruction: 'Clasp the hands behind you and lift.',
+          focus: 'Recovery',
+          durationSec: 30,
+          anim: MovementAnim.forwardFold,
+        ),
+      ],
+    ),
+
+    // ---------------- BACK & SHOULDERS ----------------
+    Routine(
+      id: 'back_shoulders',
+      title: 'Back & Shoulders',
+      subtitle: 'Pull strength & posture',
+      difficulty: Difficulty.intermediate,
+      icon: Icons.rowing_rounded,
+      muscleFocus: 'Back & shoulders',
+      requires: Equipment.dumbbells,
+      steps: [
+        ExerciseStep(
+          name: 'Shoulder rolls',
+          instruction: 'Big slow circles to warm up.',
+          focus: 'Warm-up',
+          durationSec: 30,
+          anim: MovementAnim.standingArms,
+        ),
+        ExerciseStep(
+          name: 'Bent-over rows',
+          instruction: 'Flat back, pull the elbows past the ribs.',
+          focus: 'Back & biceps',
+          reps: 12,
+          sets: 3,
+          suggestedWeight: '5–8 kg',
+          anim: MovementAnim.standingArms,
+          usesWeight: true,
+        ),
+        ExerciseStep.rest(),
+        ExerciseStep(
+          name: 'Shoulder press',
+          instruction: 'Press overhead, ribs down, don’t arch.',
+          focus: 'Shoulders',
+          reps: 10,
+          sets: 3,
+          suggestedWeight: '4–6 kg',
+          anim: MovementAnim.standingArms,
+          usesWeight: true,
+        ),
+        ExerciseStep.rest(),
+        ExerciseStep(
+          name: 'Lateral raises',
+          instruction: 'Lift to shoulder height, soft elbows.',
+          focus: 'Shoulders',
+          reps: 12,
+          anim: MovementAnim.standingArms,
+          usesWeight: true,
+        ),
+        ExerciseStep(
+          name: 'Superman holds',
+          instruction: 'Lift chest and legs, squeeze the back.',
+          focus: 'Lower back',
+          durationSec: 30,
+          anim: MovementAnim.plank,
+        ),
+        ExerciseStep(
+          name: 'Neck & shoulder stretch',
+          instruction: 'Release the traps. Slow breaths.',
+          focus: 'Recovery',
+          durationSec: 30,
+          anim: MovementAnim.forwardFold,
+        ),
+      ],
+    ),
+
+    // ---------------- CORE ----------------
+    Routine(
+      id: 'core_crusher',
+      title: 'Core Crusher',
+      subtitle: 'Abs, obliques & stability',
+      difficulty: Difficulty.intermediate,
+      icon: Icons.center_focus_strong_rounded,
+      muscleFocus: 'Core',
+      steps: [
+        ExerciseStep(
+          name: 'Cat-cow',
+          instruction: 'Arch and round the spine slowly to warm up.',
+          focus: 'Warm-up',
+          durationSec: 30,
+          anim: MovementAnim.catCow,
+        ),
+        ExerciseStep(
+          name: 'Crunches',
+          instruction: 'Curl the ribs toward the hips, chin off the chest.',
+          focus: 'Upper abs',
+          reps: 15,
+          sets: 3,
+          anim: MovementAnim.crunch,
+        ),
+        ExerciseStep.rest(),
+        ExerciseStep(
+          name: 'Leg raises',
+          instruction: 'Lower the legs slow, keep the lower back down.',
+          focus: 'Lower abs',
+          reps: 12,
+          sets: 3,
+          anim: MovementAnim.crunch,
+        ),
+        ExerciseStep.rest(),
+        ExerciseStep(
+          name: 'Plank hold',
+          instruction: 'Brace everything, breathe steady.',
+          focus: 'Core',
+          durationSec: 40,
+          anim: MovementAnim.plank,
+        ),
+        ExerciseStep(
+          name: 'Bicycle crunches',
+          instruction: 'Elbow to opposite knee, twist through the waist.',
+          focus: 'Obliques',
+          reps: 20,
+          anim: MovementAnim.crunch,
+        ),
+        ExerciseStep(
+          name: 'Child’s pose',
+          instruction: 'Sink the hips back, relax and breathe it out.',
+          focus: 'Recovery',
+          durationSec: 40,
+          anim: MovementAnim.forwardFold,
+        ),
+      ],
+    ),
+
+    // ---------------- HIIT / CARDIO ----------------
+    Routine(
+      id: 'hiit_burn',
+      title: 'HIIT Fat Burn',
+      subtitle: 'Fast • high calorie burn',
+      difficulty: Difficulty.advanced,
+      icon: Icons.local_fire_department_rounded,
+      muscleFocus: 'Full body',
+      steps: [
+        ExerciseStep(
+          name: 'Fast march',
+          instruction: 'Pick up the pace, pump the arms.',
+          focus: 'Warm-up',
+          durationSec: 30,
+          anim: MovementAnim.march,
+        ),
+        ExerciseStep(
+          name: 'Squat jumps',
+          instruction: 'Explode up, land soft into the next squat.',
+          focus: 'Legs & glutes',
+          durationSec: 30,
+          anim: MovementAnim.squat,
+          metOverride: 8.0,
+        ),
+        ExerciseStep.rest(durationSec: 15),
+        ExerciseStep(
+          name: 'Mountain climbers',
+          instruction: 'Drive the knees fast, hips low.',
+          focus: 'Core',
+          durationSec: 30,
+          anim: MovementAnim.plank,
+          metOverride: 8.0,
+        ),
+        ExerciseStep.rest(durationSec: 15),
+        ExerciseStep(
+          name: 'High knees',
+          instruction: 'Knees to hip height, quick feet.',
+          focus: 'Full body',
+          durationSec: 30,
+          anim: MovementAnim.march,
+          metOverride: 8.0,
+        ),
+        ExerciseStep.rest(durationSec: 15),
+        ExerciseStep(
+          name: 'Push-up burpees',
+          instruction: 'Down to a push-up, jump the feet in, stand tall.',
+          focus: 'Full body',
+          durationSec: 30,
+          anim: MovementAnim.pushUp,
+          metOverride: 8.5,
+        ),
+        ExerciseStep(
+          name: 'Cool-down stretch',
+          instruction: 'Slow the breath, ease it all out.',
+          focus: 'Recovery',
+          durationSec: 40,
+          anim: MovementAnim.forwardFold,
+        ),
+      ],
+    ),
+  ];
+
+  static const List<Routine> yogaFlows = [
+    Routine(
+      id: 'morning_flow',
+      title: 'Morning Wake-Up Flow',
+      subtitle: 'Gentle • energize for the day',
+      difficulty: Difficulty.beginner,
+      icon: Icons.wb_sunny_rounded,
+      muscleFocus: 'Full body',
+      steps: [
+        ExerciseStep(
+          name: 'Seated breathing',
+          instruction: 'In through the nose four counts, out for six.',
+          focus: 'Breath',
+          durationSec: 40,
+          anim: MovementAnim.forwardFold,
+        ),
+        ExerciseStep(
+          name: 'Cat-cow',
+          instruction: 'Flow with the breath, warm the spine.',
+          focus: 'Spine',
+          durationSec: 40,
+          anim: MovementAnim.catCow,
+        ),
+        ExerciseStep(
+          name: 'Forward fold',
+          instruction: 'Let the head hang heavy, release the neck.',
+          focus: 'Hamstrings',
+          durationSec: 35,
+          anim: MovementAnim.forwardFold,
+        ),
+        ExerciseStep(
+          name: 'Low lunge (left)',
+          instruction: 'Sink the hips, lift through the chest.',
+          focus: 'Hips',
+          durationSec: 35,
+          anim: MovementAnim.squat,
+        ),
+        ExerciseStep(
+          name: 'Low lunge (right)',
+          instruction: 'Same on the other side, stay soft.',
+          focus: 'Hips',
+          durationSec: 35,
+          anim: MovementAnim.squat,
+        ),
+        ExerciseStep(
+          name: 'Mountain pose',
+          instruction: 'Stand tall, one big breath. Ready for the day.',
+          focus: 'Grounding',
+          durationSec: 30,
+          anim: MovementAnim.standingArms,
+        ),
+      ],
+    ),
+    Routine(
+      id: 'wind_down',
+      title: 'Wind-Down Stretch',
+      subtitle: 'Calm • before sleep',
+      difficulty: Difficulty.beginner,
+      icon: Icons.nightlight_round,
+      muscleFocus: 'Full body',
+      steps: [
+        ExerciseStep(
+          name: 'Neck rolls',
+          instruction: 'Slow half-circles, release the jaw.',
+          focus: 'Neck',
+          durationSec: 30,
+          anim: MovementAnim.standingArms,
+        ),
+        ExerciseStep(
+          name: 'Seated forward fold',
+          instruction: 'Fold gently over the legs, no forcing.',
+          focus: 'Back & hamstrings',
+          durationSec: 40,
+          anim: MovementAnim.forwardFold,
+        ),
+        ExerciseStep(
+          name: 'Cat-cow',
+          instruction: 'Melt the tension out of the spine.',
+          focus: 'Spine',
+          durationSec: 35,
+          anim: MovementAnim.catCow,
+        ),
+        ExerciseStep(
+          name: 'Knees-to-chest',
+          instruction: 'Hug the knees, rock gently side to side.',
+          focus: 'Lower back',
+          durationSec: 35,
+          anim: MovementAnim.crunch,
+        ),
+        ExerciseStep(
+          name: 'Final rest',
+          instruction: 'Lie flat, slow the breath, let the day go.',
+          focus: 'Relax',
+          durationSec: 50,
+          anim: MovementAnim.forwardFold,
+        ),
+      ],
+    ),
+  ];
+
+  static List<Routine> get all => [...workouts, ...yogaFlows];
+
+  static Routine byId(String id) =>
+      all.firstWhere((r) => r.id == id, orElse: () => workouts.first);
+}

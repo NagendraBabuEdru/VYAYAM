@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and below: include the app's shared preferences (profile,
+     history, reminders, logs) in Google's automatic cloud backup, so a
+     reinstall or new phone restores the user's data. -->
+<full-backup-content>
+    <include domain="sharedpref" path="." />
+</full-backup-content>

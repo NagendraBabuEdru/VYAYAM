@@ -1,0 +1,15 @@
+# Copy this file to `key.properties` (same folder) and fill in your values.
+# key.properties is gitignored and must NEVER be shared or committed.
+#
+# 1. Create your upload keystore (run once, from the android/ folder):
+#    keytool -genkey -v -keystore vyayam-upload.jks -keyalg RSA -keysize 2048 \
+#      -validity 10000 -alias vyayam
+#    (Remember the passwords you choose — you'll need them forever.)
+#
+# 2. Fill the four values below.
+# 3. Build the release bundle:  flutter build appbundle --release
+
+storePassword=YOUR_STORE_PASSWORD
+keyPassword=YOUR_KEY_PASSWORD
+keyAlias=vyayam
+storeFile=vyayam-upload.jks
