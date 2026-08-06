@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import '../../models/care_reminders.dart';
 import '../../providers/app_state.dart';
@@ -38,9 +39,10 @@ class _MedicineListScreenState extends State<MedicineListScreen>
   void didChangeAppLifecycleState(AppLifecycleState s) {
     // Coming back from the system "Alarms & reminders" grant: reschedule so
     // alarm-mode doses pick up exact timing (doses registered before the
-    // grant stay inexact otherwise).
+    // grant stay inexact otherwise), and refresh the status card.
     if (s == AppLifecycleState.resumed && mounted) {
       context.read<AppState>().reapplyMedicines();
+      setState(() {});
     }
   }
 
@@ -57,13 +59,18 @@ class _MedicineListScreenState extends State<MedicineListScreen>
           IconButton(
             tooltip: 'Test the alarm',
             icon: const Icon(Icons.notification_add_outlined),
-            onPressed: () {
-              state.sendTestAlarm();
+            onPressed: () async {
+              final ok = await state.sendTestAlarm();
+              if (!context.mounted) return;
+              setState(() {}); // refresh the status card
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
+                SnackBar(
                   content: Text(
-                    'Test sent! One alarm rings now, another in 1 minute — '
-                    'lock the screen to check it.',
+                    ok
+                        ? 'Test sent! One alarm rings now, another in '
+                              '1 minute — lock the screen to check it.'
+                        : 'Android is blocking notifications for Vyayam — '
+                              'fix it in the status card below.',
                   ),
                 ),
               );
@@ -79,24 +86,28 @@ class _MedicineListScreenState extends State<MedicineListScreen>
             : AppTheme.rhythm,
         onPressed: full ? null : () => _openEditSheet(context, state),
       ),
-      body: meds.isEmpty
-          ? _empty(context)
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-              children: [
-                Text(
-                  'Gentle reminders for you or the elders at home. '
-                  '${meds.length} of ${Medicine.maxMedicines} added.',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                Gap.m,
-                ...meds.asMap().entries.map(
-                  (e) => _MedicineTile(index: e.key, medicine: e.value),
-                ),
-              ],
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+        children: [
+          const _NotificationStatusCard(),
+          Gap.m,
+          if (meds.isEmpty)
+            _empty(context)
+          else ...[
+            Text(
+              'Gentle reminders for you or the elders at home. '
+              '${meds.length} of ${Medicine.maxMedicines} added.',
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
+            Gap.m,
+            ...meds.asMap().entries.map(
+              (e) => _MedicineTile(index: e.key, medicine: e.value),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
@@ -124,6 +135,105 @@ class _MedicineListScreenState extends State<MedicineListScreen>
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Live health check of the notification chain on THIS device, with one-tap
+/// fixes — so "why is nothing ringing" is answerable without a computer.
+class _NotificationStatusCard extends StatelessWidget {
+  const _NotificationStatusCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    return FutureBuilder(
+      future: state.notificationDiagnostics(),
+      builder: (context, snap) {
+        final d = snap.data;
+        if (d == null) return const SizedBox.shrink();
+        final allGood = d.ready && d.enabled && d.exact;
+        final tone = allGood ? Colors.green : Colors.orange;
+        return Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: tone.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: tone.withValues(alpha: 0.35)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Alarm health check',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+              Gap.s,
+              _row(
+                ok: d.ready,
+                text: d.ready
+                    ? 'Notification system started'
+                    : 'Notification system failed to start',
+              ),
+              _row(
+                ok: d.enabled,
+                text: d.enabled
+                    ? 'Android allows Vyayam notifications'
+                    : 'Android is blocking Vyayam notifications',
+                action: d.enabled ? null : ('Fix', () => openAppSettings()),
+              ),
+              _row(
+                ok: d.exact,
+                text: d.exact
+                    ? 'Exact alarm times allowed'
+                    : 'Exact alarm times not allowed',
+                action: d.exact
+                    ? null
+                    : ('Allow', () => state.requestExactAlarms()),
+              ),
+              _row(
+                ok: d.pending > 0,
+                text: d.pending > 0
+                    ? '${d.pending} reminder${d.pending == 1 ? '' : 's'} '
+                          'queued with Android'
+                    : d.pending == 0
+                    ? 'Nothing queued yet — add a medicine or tap the bell'
+                    : 'Could not read the reminder queue',
+              ),
+              if (!allGood) ...[
+                Gap.s,
+                Text(
+                  'Also check: Settings → Battery → allow Vyayam to run in '
+                  'the background (some phones silently kill reminders).',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _row({
+    required bool ok,
+    required String text,
+    (String, VoidCallback)? action,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Text(ok ? '✅' : '⚠️', style: const TextStyle(fontSize: 14)),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: const TextStyle(fontSize: 13.5))),
+          if (action != null)
+            TextButton(onPressed: action.$2, child: Text(action.$1)),
+        ],
       ),
     );
   }

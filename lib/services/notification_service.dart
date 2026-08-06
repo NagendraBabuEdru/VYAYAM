@@ -17,6 +17,19 @@ class NotificationService {
   /// [init] so taps that launched the app are not missed).
   void Function(String? payload)? onTap;
 
+  /// Whether the plugin initialised successfully on this device.
+  bool get isReady => _ready;
+
+  /// How many notifications are currently registered with the OS scheduler.
+  /// -1 if the plugin can't report it.
+  Future<int> pendingCount() async {
+    try {
+      return (await _plugin.pendingNotificationRequests()).length;
+    } catch (_) {
+      return -1;
+    }
+  }
+
   static const _channelId = 'vyayam_reminders';
   static const _channelName = 'Vyayam Reminders';
   static const _alarmChannelId = 'vyayam_alarms';

@@ -267,9 +267,10 @@ class AppState extends ChangeNotifier {
 
   /// Fires a test alarm now and schedules a second one in a minute, so users
   /// can confirm sound, permissions and scheduling without waiting for a dose.
-  Future<void> sendTestAlarm() async {
+  /// Returns false when the OS is blocking notifications (nothing will show).
+  Future<bool> sendTestAlarm() async {
     try {
-      await _notifications.requestPermissions();
+      final granted = await _notifications.requestPermissions();
       await _notifications.showNow(
         id: 499,
         alarm: true,
@@ -285,8 +286,27 @@ class AppState extends ChangeNotifier {
             'This one was scheduled a minute ago — medicine alarms will ring '
             'just like this, even with the app closed.',
       );
-    } catch (_) {}
+      return granted && await _notifications.areEnabled();
+    } catch (_) {
+      return false;
+    }
   }
+
+  /// Health check of the whole notification chain, shown on the medicine
+  /// screen so "why is nothing ringing" is answerable on the device itself.
+  Future<({bool ready, bool enabled, bool exact, int pending})>
+  notificationDiagnostics() async {
+    return (
+      ready: _notifications.isReady,
+      enabled: await _notifications.areEnabled(),
+      exact: await _notifications.canScheduleExact(),
+      pending: await _notifications.pendingCount(),
+    );
+  }
+
+  /// Opens the system "Alarms & reminders" grant screen.
+  Future<void> requestExactAlarms() =>
+      _notifications.requestExactAlarmPermission();
 
   Future<void> _applyMedicines(List<Medicine> bounded) async {
     try {
