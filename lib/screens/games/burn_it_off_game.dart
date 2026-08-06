@@ -38,6 +38,9 @@ class _BurnItOffGameState extends State<BurnItOffGame> {
 
   _Treat? _selected;
   final Set<String> _explored = {};
+  bool _bonusGiven = false; // completion bonus awarded once per session
+
+  bool get _allExplored => _explored.length == _treats.length;
 
   double get _weight => context.read<AppState>().profile?.weightKg ?? 65;
 
@@ -53,6 +56,10 @@ class _BurnItOffGameState extends State<BurnItOffGame> {
     setState(() => _selected = t);
     if (_explored.add(t.name)) {
       context.read<AppState>().addStars(1); // curiosity reward
+    }
+    if (_allExplored && !_bonusGiven) {
+      _bonusGiven = true;
+      context.read<AppState>().addStars(5); // finished the whole menu!
     }
   }
 
@@ -90,8 +97,41 @@ class _BurnItOffGameState extends State<BurnItOffGame> {
             ),
             Gap.l,
             if (_selected != null) _costCard(_selected!),
+            if (_allExplored) ...[Gap.l, _completionBanner()],
           ],
         ),
+      ),
+    );
+  }
+
+  /// The game's ending: every treat explored → celebrate and wrap up.
+  Widget _completionBanner() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppTheme.nutrition.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppTheme.nutrition.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        children: [
+          const ChirpBird(size: 46),
+          Gap.m,
+          const Expanded(
+            child: Text(
+              'Menu complete! 🎉 You explored all 10 treats '
+              '(+5 bonus stars). Remember: food is fuel, movement is the '
+              'thank-you note.',
+              style: TextStyle(fontWeight: FontWeight.w700, height: 1.3),
+            ),
+          ),
+          Gap.s,
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppTheme.nutrition),
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Done'),
+          ),
+        ],
       ),
     );
   }

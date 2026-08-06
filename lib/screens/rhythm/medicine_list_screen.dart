@@ -2,12 +2,47 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models/care_reminders.dart';
 import '../../providers/app_state.dart';
+import '../../services/voice_note_service.dart';
 import '../../theme/app_theme.dart';
 
 /// A dedicated page for managing medicine reminders. Kept off the Rhythm tab
 /// so a long list (up to [Medicine.maxMedicines]) never crowds that screen.
-class MedicineListScreen extends StatelessWidget {
+class MedicineListScreen extends StatefulWidget {
   const MedicineListScreen({super.key});
+
+  @override
+  State<MedicineListScreen> createState() => _MedicineListScreenState();
+}
+
+class _MedicineListScreenState extends State<MedicineListScreen>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // Re-register all doses on open: migrates entries scheduled by older
+    // builds (whose stored notification config may be stale or broken) and
+    // picks up a freshly granted exact-alarm permission.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<AppState>().reapplyMedicines();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    // Coming back from the system "Alarms & reminders" grant: reschedule so
+    // alarm-mode doses pick up exact timing (doses registered before the
+    // grant stay inexact otherwise).
+    if (s == AppLifecycleState.resumed && mounted) {
+      context.read<AppState>().reapplyMedicines();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +51,26 @@ class MedicineListScreen extends StatelessWidget {
     final full = meds.length >= Medicine.maxMedicines;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Medicine reminders')),
+      appBar: AppBar(
+        title: const Text('Medicine reminders'),
+        actions: [
+          IconButton(
+            tooltip: 'Test the alarm',
+            icon: const Icon(Icons.notification_add_outlined),
+            onPressed: () {
+              state.sendTestAlarm();
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Test sent! One alarm rings now, another in 1 minute — '
+                    'lock the screen to check it.',
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         icon: const Icon(Icons.add),
         label: const Text('Add medicine'),
@@ -117,7 +171,11 @@ class _MedicineTile extends StatelessWidget {
             medicine.name,
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
-          subtitle: Text('${medicine.doses.length}× daily  ·  $timesLabel'),
+          subtitle: Text(
+            '${medicine.alarmMode ? "⏰ Alarm · " : ""}'
+            '${medicine.voicePath != null ? "🎤 Voice · " : ""}'
+            '${medicine.doses.length}× daily  ·  $timesLabel',
+          ),
           trailing: PopupMenuButton<String>(
             onSelected: (v) {
               if (v == 'edit') {
@@ -128,6 +186,7 @@ class _MedicineTile extends StatelessWidget {
                   existing: medicine,
                 );
               } else if (v == 'delete') {
+                VoiceNoteService.instance.delete(medicine.voicePath);
                 final updated = [...state.medicines]..removeAt(index);
                 state.saveMedicines(updated);
               }
@@ -157,108 +216,255 @@ void _openEditSheet(
   int? editIndex,
   Medicine? existing,
 }) {
-  final nameCtrl = TextEditingController(text: existing?.name ?? '');
-  var doses = existing != null
-      ? [...existing.doses]
-      : <DoseTime>[const DoseTime(8, 0)];
-
-  showModalBottomSheet(
+  showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (sheetCtx) => StatefulBuilder(
-      builder: (ctx, setSheet) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          0,
-          20,
-          MediaQuery.of(ctx).viewInsets.bottom + 24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              existing == null ? 'Add medicine' : 'Edit medicine',
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+    builder: (_) => _MedicineEditSheet(
+      state: state,
+      editIndex: editIndex,
+      existing: existing,
+    ),
+  );
+}
+
+/// A proper StatefulWidget (not a StatefulBuilder closure) so the text
+/// controller is disposed by the framework at the right moment — disposing it
+/// in whenComplete runs during the sheet's exit animation and crashes.
+class _MedicineEditSheet extends StatefulWidget {
+  final AppState state;
+  final int? editIndex;
+  final Medicine? existing;
+  const _MedicineEditSheet({
+    required this.state,
+    this.editIndex,
+    this.existing,
+  });
+
+  @override
+  State<_MedicineEditSheet> createState() => _MedicineEditSheetState();
+}
+
+class _MedicineEditSheetState extends State<_MedicineEditSheet> {
+  late final TextEditingController _nameCtrl = TextEditingController(
+    text: widget.existing?.name ?? '',
+  );
+  late List<DoseTime> _doses = widget.existing != null
+      ? [...widget.existing!.doses]
+      : [const DoseTime(8, 0)];
+  late bool _alarmMode = widget.existing?.alarmMode ?? false;
+  late String? _voicePath = widget.existing?.voicePath;
+  bool _recording = false;
+  final _voice = VoiceNoteService.instance;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    // Sheet dismissed mid-recording: stop and discard the half-taken clip.
+    if (_voice.isRecording) {
+      _voice.stopRecording().then(_voice.delete);
+    }
+    _voice.stopPlayback();
+    super.dispose();
+  }
+
+  Future<void> _toggleRecording() async {
+    if (_recording) {
+      final p = await _voice.stopRecording();
+      if (!mounted) return;
+      setState(() {
+        _recording = false;
+        _voicePath = p;
+      });
+    } else {
+      final ok = await _voice.startRecording();
+      if (!mounted) return;
+      if (!ok) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Microphone permission is needed to record.'),
+          ),
+        );
+        return;
+      }
+      setState(() => _recording = true);
+    }
+  }
+
+  void _save() {
+    final name = _nameCtrl.text.trim();
+    if (name.isEmpty) return;
+    // Replacing or clearing the voice note orphans the old file.
+    final old = widget.existing?.voicePath;
+    if (old != null && old != _voicePath) _voice.delete(old);
+    final med = Medicine(
+      name: name,
+      doses: _doses,
+      alarmMode: _alarmMode,
+      voicePath: _voicePath,
+    );
+    final updated = [...widget.state.medicines];
+    final i = widget.editIndex;
+    if (i != null && i < updated.length) {
+      updated[i] = med;
+    } else {
+      updated.add(med);
+    }
+    widget.state.saveMedicines(updated);
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final editing = widget.existing != null;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        0,
+        20,
+        MediaQuery.of(context).viewInsets.bottom + 24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            editing ? 'Edit medicine' : 'Add medicine',
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          ),
+          Gap.m,
+          TextField(
+            controller: _nameCtrl,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(
+              labelText: 'Medicine name',
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.medication_outlined),
             ),
-            Gap.m,
-            TextField(
-              controller: nameCtrl,
-              textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                labelText: 'Medicine name',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.medication_outlined),
-              ),
-            ),
-            Gap.m,
-            const Text(
-              'Times each day',
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-            Gap.s,
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                ...doses.asMap().entries.map(
-                  (e) => InputChip(
-                    label: Text(
-                      TimeOfDay(
+          ),
+          Gap.m,
+          const Text(
+            'Times each day',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          Gap.s,
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ..._doses.asMap().entries.map(
+                (e) => InputChip(
+                  label: Text(
+                    TimeOfDay(
+                      hour: e.value.hour,
+                      minute: e.value.minute,
+                    ).format(context),
+                  ),
+                  onPressed: () async {
+                    final t = await showTimePicker(
+                      context: context,
+                      initialTime: TimeOfDay(
                         hour: e.value.hour,
                         minute: e.value.minute,
-                      ).format(ctx),
-                    ),
-                    onPressed: () async {
-                      final t = await showTimePicker(
-                        context: ctx,
-                        initialTime: TimeOfDay(
-                          hour: e.value.hour,
-                          minute: e.value.minute,
-                        ),
+                      ),
+                    );
+                    if (t != null && mounted) {
+                      setState(
+                        () => _doses[e.key] = DoseTime(t.hour, t.minute),
                       );
-                      if (t != null) {
-                        setSheet(
-                          () => doses[e.key] = DoseTime(t.hour, t.minute),
-                        );
-                      }
-                    },
-                    onDeleted: doses.length > 1
-                        ? () => setSheet(() => doses.removeAt(e.key))
-                        : null,
+                    }
+                  },
+                  onDeleted: _doses.length > 1
+                      ? () => setState(() => _doses.removeAt(e.key))
+                      : null,
+                ),
+              ),
+              if (_doses.length < Medicine.maxDoses)
+                ActionChip(
+                  avatar: const Icon(Icons.add, size: 16),
+                  label: const Text('Add time'),
+                  onPressed: () => setState(
+                    () => _doses = [..._doses, const DoseTime(20, 0)],
                   ),
                 ),
-                if (doses.length < Medicine.maxDoses)
-                  ActionChip(
-                    avatar: const Icon(Icons.add, size: 16),
-                    label: const Text('Add time'),
-                    onPressed: () => setSheet(
-                      () => doses = [...doses, const DoseTime(20, 0)],
-                    ),
+            ],
+          ),
+          Gap.m,
+          const Text(
+            '🎤 Voice note',
+            style: TextStyle(fontWeight: FontWeight.w700),
+          ),
+          Text(
+            'A familiar voice is hard to ignore — record one live or pick '
+            'an audio file. It plays when the reminder is tapped.',
+            style: TextStyle(
+              fontSize: 12,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          Gap.s,
+          Wrap(
+            spacing: 8,
+            children: [
+              if (_voicePath == null) ...[
+                FilledButton.tonalIcon(
+                  icon: Icon(
+                    _recording ? Icons.stop_rounded : Icons.mic_rounded,
+                    color: _recording ? Colors.red : null,
                   ),
+                  label: Text(_recording ? 'Stop recording' : 'Record'),
+                  onPressed: _toggleRecording,
+                ),
+                if (!_recording)
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.folder_open_rounded),
+                    label: const Text('From storage'),
+                    onPressed: () async {
+                      final p = await _voice.pickFromStorage();
+                      if (p != null && mounted) {
+                        setState(() => _voicePath = p);
+                      }
+                    },
+                  ),
+              ] else ...[
+                FilledButton.tonalIcon(
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: const Text('Play'),
+                  onPressed: () => _voice.play(_voicePath!),
+                ),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.delete_outline_rounded),
+                  label: const Text('Remove'),
+                  onPressed: () async {
+                    await _voice.stopPlayback();
+                    await _voice.delete(_voicePath);
+                    if (mounted) setState(() => _voicePath = null);
+                  },
+                ),
               ],
+            ],
+          ),
+          Gap.m,
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _alarmMode,
+            onChanged: (v) => setState(() => _alarmMode = v),
+            title: const Text(
+              '⏰ Ring like an alarm',
+              style: TextStyle(fontWeight: FontWeight.w700),
             ),
-            Gap.l,
-            FilledButton(
-              onPressed: () {
-                final name = nameCtrl.text.trim();
-                if (name.isEmpty) return;
-                final med = Medicine(name: name, doses: doses);
-                final updated = [...state.medicines];
-                if (editIndex != null && editIndex < updated.length) {
-                  updated[editIndex] = med;
-                } else {
-                  updated.add(med);
-                }
-                state.saveMedicines(updated);
-                Navigator.of(sheetCtx).pop();
-              },
-              child: Text(existing == null ? 'Save medicine' : 'Save changes'),
+            subtitle: const Text(
+              'Louder alarm sound, exactly on time, wakes the screen — '
+              'for doses that must not be missed.',
             ),
-          ],
-        ),
+          ),
+          Gap.m,
+          FilledButton(
+            onPressed: _save,
+            child: Text(editing ? 'Save changes' : 'Save medicine'),
+          ),
+        ],
       ),
-    ),
-  ).whenComplete(nameCtrl.dispose);
+    );
+  }
 }

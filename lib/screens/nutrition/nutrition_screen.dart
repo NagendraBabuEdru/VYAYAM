@@ -320,9 +320,13 @@ class _NutritionScreenState extends State<NutritionScreen> {
         ),
       ),
     ).whenComplete(() {
-      nameCtrl.dispose();
-      kcalCtrl.dispose();
-      proteinCtrl.dispose();
+      // The sheet's exit animation still runs after the future completes —
+      // disposing immediately crashes the closing TextFields.
+      Future.delayed(const Duration(seconds: 1), () {
+        nameCtrl.dispose();
+        kcalCtrl.dispose();
+        proteinCtrl.dispose();
+      });
     });
   }
 

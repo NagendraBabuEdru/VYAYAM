@@ -3,6 +3,12 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
+    <!-- Medicine alarms: fire exactly on time and wake the screen like a clock
+         alarm. SCHEDULE_EXACT_ALARM is granted by the user on Android 14+. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+    <!-- Voice notes on medicine reminders (record a family member's voice). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <!-- Step counting via the built-in step sensor (Android 10+ runtime perm). -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION"/>
     <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false"/>

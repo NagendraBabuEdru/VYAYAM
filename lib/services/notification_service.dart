@@ -13,8 +13,14 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
   bool _ready = false;
 
+  /// Called with the notification's payload when the user taps it (set before
+  /// [init] so taps that launched the app are not missed).
+  void Function(String? payload)? onTap;
+
   static const _channelId = 'vyayam_reminders';
   static const _channelName = 'Vyayam Reminders';
+  static const _alarmChannelId = 'vyayam_alarms';
+  static const _alarmChannelName = 'Vyayam Alarms';
 
   /// Stable ids per reminder key.
   static const Map<String, int> ids = {
@@ -41,11 +47,26 @@ class NotificationService {
       const ios = DarwinInitializationSettings();
       await _plugin.initialize(
         const InitializationSettings(android: android, iOS: ios),
+        onDidReceiveNotificationResponse: (resp) => onTap?.call(resp.payload),
       );
       _ready = true;
     } catch (e) {
       debugPrint('NotificationService init failed: $e');
       _ready = false;
+    }
+  }
+
+  /// The payload of the notification that launched the app (cold start via a
+  /// notification tap), or null. Lets the caller route it through [onTap].
+  Future<String?> launchPayload() async {
+    try {
+      final details = await _plugin.getNotificationAppLaunchDetails();
+      if (details?.didNotificationLaunchApp ?? false) {
+        return details!.notificationResponse?.payload;
+      }
+      return null;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -108,6 +129,63 @@ class NotificationService {
     iOS: DarwinNotificationDetails(),
   );
 
+  /// Loud, alarm-style details for time-critical reminders (medicines).
+  /// Uses the alarm audio stream, a strong vibration pattern, and wakes the
+  /// screen — hard to miss even in the pocket or on the nightstand.
+  NotificationDetails get _alarmDetails => NotificationDetails(
+    android: AndroidNotificationDetails(
+      _alarmChannelId,
+      _alarmChannelName,
+      channelDescription:
+          'Alarm-style reminders that must not be missed (medicines)',
+      importance: Importance.max,
+      priority: Priority.max,
+      category: AndroidNotificationCategory.alarm,
+      audioAttributesUsage: AudioAttributesUsage.alarm,
+      fullScreenIntent: true,
+      // No enableLights here: the plugin's Android side calls setLights with
+      // the LED color unguarded, and a null color crashes the notification
+      // builder at fire time — the alarm silently never appears.
+      vibrationPattern: Int64List.fromList([0, 600, 400, 600, 400, 800]),
+      autoCancel: false,
+    ),
+    iOS: const DarwinNotificationDetails(
+      interruptionLevel: InterruptionLevel.timeSensitive,
+    ),
+  );
+
+  /// Whether the OS allows exact alarms (Android 12+ user-revocable).
+  Future<bool> canScheduleExact() async {
+    try {
+      final android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      if (android == null) return true;
+      return await android.canScheduleExactNotifications() ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Opens the system "Alarms & reminders" grant when needed (Android 14+
+  /// denies SCHEDULE_EXACT_ALARM by default). Returns whether exact alarms
+  /// are allowed afterwards.
+  Future<bool> requestExactAlarmPermission() async {
+    try {
+      final android = _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+      if (android == null) return true;
+      if (await android.canScheduleExactNotifications() ?? false) return true;
+      await android.requestExactAlarmsPermission();
+      return await android.canScheduleExactNotifications() ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Schedule a reminder that repeats every day at [hour]:[minute].
   Future<void> scheduleDaily({
     required String key,
@@ -141,24 +219,79 @@ class NotificationService {
     if (id != null) await _plugin.cancel(id);
   }
 
+  /// Fires a notification immediately — used by the "test the alarm" button
+  /// so users can verify sound/permissions without waiting for a dose time.
+  Future<void> showNow({
+    required int id,
+    required String title,
+    required String body,
+    bool alarm = false,
+  }) async {
+    if (!_ready) return;
+    try {
+      await _plugin.show(id, title, body, alarm ? _alarmDetails : _details);
+    } catch (e) {
+      debugPrint('showNow($id) failed: $e');
+    }
+  }
+
+  /// One-shot notification after [delay] — verifies the *scheduled* path
+  /// (exact alarms, Doze) end to end on the user's device.
+  Future<void> scheduleTestIn(
+    Duration delay, {
+    required int id,
+    required String title,
+    required String body,
+    bool alarm = false,
+  }) async {
+    if (!_ready) return;
+    final exact = alarm && await canScheduleExact();
+    try {
+      await _plugin.zonedSchedule(
+        id,
+        title,
+        body,
+        tz.TZDateTime.now(tz.local).add(delay),
+        alarm ? _alarmDetails : _details,
+        androidScheduleMode: exact
+            ? AndroidScheduleMode.exactAllowWhileIdle
+            : AndroidScheduleMode.inexactAllowWhileIdle,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+      );
+    } catch (e) {
+      debugPrint('scheduleTestIn($id) failed: $e');
+    }
+  }
+
   /// Schedules a daily-repeating notification with an explicit id — used for
   /// multi-slot reminders (hydration, screen breaks, medicine doses).
+  ///
+  /// With [alarm] the notification rings on the alarm channel and fires at the
+  /// exact minute (when the OS allows exact alarms) instead of Android's
+  /// battery-friendly "roughly on time" window.
   Future<void> scheduleDailyAt({
     required int id,
     required int hour,
     required int minute,
     required String title,
     required String body,
+    bool alarm = false,
+    String? payload,
   }) async {
     if (!_ready) return;
+    final exact = alarm && await canScheduleExact();
     try {
       await _plugin.zonedSchedule(
         id,
         title,
         body,
         _nextInstanceOf(hour, minute),
-        _details,
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        alarm ? _alarmDetails : _details,
+        payload: payload,
+        androidScheduleMode: exact
+            ? AndroidScheduleMode.exactAllowWhileIdle
+            : AndroidScheduleMode.inexactAllowWhileIdle,
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
         matchDateTimeComponents: DateTimeComponents.time,

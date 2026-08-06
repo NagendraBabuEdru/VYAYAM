@@ -203,7 +203,20 @@ class Medicine {
   final String name;
   final List<DoseTime> doses;
 
-  const Medicine({required this.name, required this.doses});
+  /// Ring like an alarm clock: exact time, alarm sound, wakes the screen.
+  /// Off by default — the regular gentle notification.
+  final bool alarmMode;
+
+  /// Path to a personal voice note (recorded or picked from storage) that
+  /// plays when the reminder is opened. Null = no voice note.
+  final String? voicePath;
+
+  const Medicine({
+    required this.name,
+    required this.doses,
+    this.alarmMode = false,
+    this.voicePath,
+  });
 
   static const int baseId = 400;
   static const int maxMedicines = 12;
@@ -218,6 +231,8 @@ class Medicine {
   Map<String, dynamic> toMap() => {
     'name': name,
     'doses': doses.map((d) => d.toMap()).toList(),
+    'alarmMode': alarmMode,
+    if (voicePath != null) 'voicePath': voicePath,
   };
 
   factory Medicine.fromMap(Map<String, dynamic> m) => Medicine(
@@ -228,6 +243,8 @@ class Medicine {
         .take(maxDoses)
         .map((d) => DoseTime.fromMap(d as Map<String, dynamic>))
         .toList(),
+    alarmMode: m['alarmMode'] as bool? ?? false,
+    voicePath: m['voicePath'] as String?,
   );
 
   static String encodeList(List<Medicine> list) =>

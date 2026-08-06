@@ -336,7 +336,10 @@ class ProgressScreen extends StatelessWidget {
           ),
         ],
       ),
-    ).whenComplete(ctrl.dispose);
+    ).whenComplete(
+      // Deferred: the dialog's exit animation still uses the controller.
+      () => Future.delayed(const Duration(seconds: 1), ctrl.dispose),
+    );
   }
 
   /// The last 7 days of one-tap energy check-ins.

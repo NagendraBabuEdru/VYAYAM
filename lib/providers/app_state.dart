@@ -256,11 +256,48 @@ class AppState extends ChangeNotifier {
     _enqueueReminderOp(() => _applyMedicines(bounded));
   }
 
+  /// Re-registers all medicine notifications. Called when the app resumes on
+  /// the medicine screen — the user may have just granted "Alarms &
+  /// reminders" in system settings, and doses scheduled before the grant are
+  /// stuck on inexact timing until rescheduled.
+  void reapplyMedicines() {
+    final bounded = medicines.take(Medicine.maxMedicines).toList();
+    _enqueueReminderOp(() => _applyMedicines(bounded));
+  }
+
+  /// Fires a test alarm now and schedules a second one in a minute, so users
+  /// can confirm sound, permissions and scheduling without waiting for a dose.
+  Future<void> sendTestAlarm() async {
+    try {
+      await _notifications.requestPermissions();
+      await _notifications.showNow(
+        id: 499,
+        alarm: true,
+        title: '⏰ Test alarm',
+        body: 'Alarms are working! A scheduled one rings in about a minute.',
+      );
+      await _notifications.scheduleTestIn(
+        const Duration(minutes: 1),
+        id: 498,
+        alarm: true,
+        title: '⏰ Scheduled test alarm',
+        body:
+            'This one was scheduled a minute ago — medicine alarms will ring '
+            'just like this, even with the app closed.',
+      );
+    } catch (_) {}
+  }
+
   Future<void> _applyMedicines(List<Medicine> bounded) async {
     try {
       await _notifications.cancelIds(Medicine.idRange);
       if (bounded.isEmpty) return;
       await _notifications.requestPermissions();
+      // Alarm-mode medicines need the "Alarms & reminders" grant to fire at
+      // the exact minute (Android 14+ denies it by default).
+      if (bounded.any((m) => m.alarmMode)) {
+        await _notifications.requestExactAlarmPermission();
+      }
       for (var i = 0; i < bounded.length; i++) {
         final med = bounded[i];
         final doses = med.doses.take(Medicine.maxDoses).toList();
@@ -269,8 +306,13 @@ class AppState extends ChangeNotifier {
             id: Medicine.idFor(i, j),
             hour: doses[j].hour,
             minute: doses[j].minute,
-            title: '💊 Medicine time',
-            body: 'Time to take ${med.name}.',
+            title: med.alarmMode ? '⏰💊 Medicine time!' : '💊 Medicine time',
+            body: med.voicePath != null
+                ? 'Time to take ${med.name}. Tap to hear your voice note.'
+                : 'Time to take ${med.name}.',
+            alarm: med.alarmMode,
+            // Tapping the notification plays this medicine's voice note.
+            payload: 'med:${med.name}',
           );
         }
       }

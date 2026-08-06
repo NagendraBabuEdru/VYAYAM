@@ -356,11 +356,19 @@ void main() {
         const Medicine(
           name: 'Metformin',
           doses: [DoseTime(8, 0), DoseTime(20, 30)],
+          alarmMode: true,
+          voicePath: '/data/voice_notes/rec_1.m4a',
         ),
       ];
       final back = Medicine.decodeList(Medicine.encodeList(list));
       expect(back.single.name, 'Metformin');
       expect(back.single.doses[1].minute, 30);
+      expect(back.single.alarmMode, isTrue);
+      expect(back.single.voicePath, '/data/voice_notes/rec_1.m4a');
+      // Data saved before alarm mode / voice notes existed defaults cleanly.
+      final old = Medicine.decodeList('[{"name":"X","doses":[{"h":8,"m":0}]}]');
+      expect(old.single.alarmMode, isFalse);
+      expect(old.single.voicePath, isNull);
     });
 
     test('stored medicines with too many doses are capped at maxDoses', () {
