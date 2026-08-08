@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'app.dart';
@@ -6,6 +7,7 @@ import 'providers/step_tracker.dart';
 import 'services/storage_service.dart';
 import 'services/notification_service.dart';
 import 'services/media_library.dart';
+import 'services/voice_alarm_service.dart';
 import 'services/voice_note_service.dart';
 
 Future<void> main() async {
@@ -28,6 +30,10 @@ Future<void> main() async {
   // Cold start: the app may have been launched by tapping the reminder.
   final launch = await notifications.launchPayload();
   if (launch != null) notifications.onTap?.call(launch);
+  // Voice alarms: ring alarm-mode doses with the recorded voice. The engine's
+  // alarms are one-shot, so every app start re-arms the next occurrences.
+  await VoiceAlarmService.instance.init();
+  unawaited(VoiceAlarmService.instance.sync(storage.loadMedicines()));
   await MediaLibrary.init(); // scan bundled exercise clips
 
   final steps = StepTracker(storage);

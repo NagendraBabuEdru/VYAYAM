@@ -10,6 +10,7 @@ import '../models/food_entry.dart';
 import '../models/checkins.dart';
 import '../services/storage_service.dart';
 import '../services/notification_service.dart';
+import '../services/voice_alarm_service.dart';
 
 /// Central app state: the profile, streak, and reminder configuration.
 ///
@@ -265,9 +266,9 @@ class AppState extends ChangeNotifier {
     _enqueueReminderOp(() => _applyMedicines(bounded));
   }
 
-  /// Fires a test alarm now and schedules a second one in a minute, so users
-  /// can confirm sound, permissions and scheduling without waiting for a dose.
-  /// Returns false when the OS is blocking notifications (nothing will show).
+  /// Fires a test notification now and rings a real voice alarm in a few
+  /// seconds, so users can confirm sound, permissions and scheduling without
+  /// waiting for a dose. Returns false when the OS is blocking notifications.
   Future<bool> sendTestAlarm() async {
     try {
       final granted = await _notifications.requestPermissions();
@@ -275,16 +276,16 @@ class AppState extends ChangeNotifier {
         id: 499,
         alarm: true,
         title: '⏰ Test alarm',
-        body: 'Alarms are working! A scheduled one rings in about a minute.',
+        body: 'A ringing alarm follows in ~5 seconds. Lock the screen!',
       );
-      await _notifications.scheduleTestIn(
-        const Duration(minutes: 1),
-        id: 498,
-        alarm: true,
-        title: '⏰ Scheduled test alarm',
-        body:
-            'This one was scheduled a minute ago — medicine alarms will ring '
-            'just like this, even with the app closed.',
+      // Real alarm ring through the voice-alarm engine — uses the first
+      // alarm-mode medicine's voice note when one exists.
+      final voiced = medicines
+          .where((m) => m.alarmMode && m.voicePath != null)
+          .toList();
+      await VoiceAlarmService.instance.ringTestIn(
+        const Duration(seconds: 5),
+        voicePath: voiced.isEmpty ? null : voiced.first.voicePath,
       );
       return granted && await _notifications.areEnabled();
     } catch (_) {
@@ -311,6 +312,10 @@ class AppState extends ChangeNotifier {
   Future<void> _applyMedicines(List<Medicine> bounded) async {
     try {
       await _notifications.cancelIds(Medicine.idRange);
+      // The real ringing for alarm-mode doses: the recorded voice (or the
+      // device alarm tone) played by a native foreground service. Runs even
+      // for an empty list so deleted medicines stop ringing.
+      await VoiceAlarmService.instance.sync(bounded);
       if (bounded.isEmpty) return;
       await _notifications.requestPermissions();
       // Alarm-mode medicines need the "Alarms & reminders" grant to fire at
@@ -322,6 +327,9 @@ class AppState extends ChangeNotifier {
         final med = bounded[i];
         final doses = med.doses.take(Medicine.maxDoses).toList();
         for (var j = 0; j < doses.length; j++) {
+          // Alarm-mode doses RING via VoiceAlarmService below — their
+          // notification here stays on the gentle channel as a visible
+          // backup card rather than a second loud ring.
           await _notifications.scheduleDailyAt(
             id: Medicine.idFor(i, j),
             hour: doses[j].hour,
@@ -330,7 +338,6 @@ class AppState extends ChangeNotifier {
             body: med.voicePath != null
                 ? 'Time to take ${med.name}. Tap to hear your voice note.'
                 : 'Time to take ${med.name}.',
-            alarm: med.alarmMode,
             // Tapping the notification plays this medicine's voice note.
             payload: 'med:${med.name}',
           );

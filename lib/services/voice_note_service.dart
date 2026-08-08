@@ -17,7 +17,27 @@ class VoiceNoteService {
   final AudioRecorder _recorder = AudioRecorder();
   final AudioPlayer _player = AudioPlayer();
   bool _recording = false;
+  bool _playerConfigured = false;
   bool get isRecording => _recording;
+
+  /// Voice notes belong on the ALARM stream at full volume — the media
+  /// stream is often at 0, which made playback silently inaudible.
+  Future<void> _configurePlayer() async {
+    if (_playerConfigured) return;
+    _playerConfigured = true;
+    try {
+      await _player.setAudioContext(
+        AudioContext(
+          android: const AudioContextAndroid(
+            usageType: AndroidUsageType.alarm,
+            contentType: AndroidContentType.speech,
+            audioFocus: AndroidAudioFocus.gain,
+          ),
+        ),
+      );
+      await _player.setVolume(1.0);
+    } catch (_) {}
+  }
 
   Future<Directory> _dir() async {
     final docs = await getApplicationDocumentsDirectory();
@@ -79,6 +99,7 @@ class VoiceNoteService {
   /// Plays a voice note (stops anything already playing first).
   Future<void> play(String path) async {
     try {
+      await _configurePlayer();
       await _player.stop();
       if (await File(path).exists()) {
         await _player.play(DeviceFileSource(path));

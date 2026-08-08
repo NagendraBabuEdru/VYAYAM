@@ -9,6 +9,14 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
     <!-- Voice notes on medicine reminders (record a family member's voice). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Voice alarms (`alarm` package): a foreground service plays the
+         recorded voice at full volume at the exact dose time. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
     <!-- Step counting via the built-in step sensor (Android 10+ runtime perm). -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION"/>
     <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false"/>

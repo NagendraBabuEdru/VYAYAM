@@ -38,6 +38,7 @@ android {
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         // Android 6.0+: the `record` plugin (medicine voice notes) needs 23.
         minSdk = maxOf(23, flutter.minSdkVersion)
+        multiDexEnabled = true // required by the `alarm` package
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
