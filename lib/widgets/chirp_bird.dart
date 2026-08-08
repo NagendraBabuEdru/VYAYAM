@@ -110,17 +110,21 @@ class _ChirpPainter extends CustomPainter {
       Paint()..color = belly,
     );
 
-    // Wing — flaps a little.
-    canvas.save();
-    canvas.translate(cx + w * 0.16, h * 0.54);
-    canvas.rotate(flap);
+    // Wings — one on each side, flapping in mirror.
     final wing = Path()
       ..moveTo(0, -h * 0.12)
       ..quadraticBezierTo(w * 0.22, 0, 0, h * 0.14)
       ..quadraticBezierTo(-w * 0.04, 0, 0, -h * 0.12)
       ..close();
-    canvas.drawPath(wing, Paint()..color = coralDark);
-    canvas.restore();
+    final wingPaint = Paint()..color = coralDark;
+    for (final side in [1.0, -1.0]) {
+      canvas.save();
+      canvas.translate(cx + side * w * 0.16, h * 0.54);
+      canvas.scale(side, 1);
+      canvas.rotate(flap);
+      canvas.drawPath(wing, wingPaint);
+      canvas.restore();
+    }
 
     // Crest tuft.
     final crest = Paint()..color = coralDark;
@@ -169,21 +173,20 @@ class _ChirpPainter extends CustomPainter {
     canvas.drawCircle(Offset(cx - w * 0.2, eyeY + h * 0.07), w * 0.05, blush);
     canvas.drawCircle(Offset(cx + w * 0.2, eyeY + h * 0.07), w * 0.05, blush);
 
-    // Feet.
+    // Feet — little legs with three splayed toes each.
     final feet = Paint()
       ..color = beak
       ..strokeWidth = w * 0.03
       ..strokeCap = StrokeCap.round;
-    canvas.drawLine(
-      Offset(cx - w * 0.08, h * 0.86),
-      Offset(cx - w * 0.08, h * 0.92),
-      feet,
-    );
-    canvas.drawLine(
-      Offset(cx + w * 0.08, h * 0.86),
-      Offset(cx + w * 0.08, h * 0.92),
-      feet,
-    );
+    for (final side in [-1.0, 1.0]) {
+      final x = cx + side * w * 0.08;
+      const legTop = 0.86, legBottom = 0.92;
+      canvas.drawLine(Offset(x, h * legTop), Offset(x, h * legBottom), feet);
+      final ankle = Offset(x, h * legBottom);
+      canvas.drawLine(ankle, ankle + Offset(-w * 0.04, w * 0.025), feet);
+      canvas.drawLine(ankle, ankle + Offset(0, w * 0.03), feet);
+      canvas.drawLine(ankle, ankle + Offset(w * 0.04, w * 0.025), feet);
+    }
   }
 
   @override
