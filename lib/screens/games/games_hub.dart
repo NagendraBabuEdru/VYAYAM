@@ -304,17 +304,20 @@ class _FloatingChirpState extends State<FloatingChirp>
                 top: pos.dy,
                 child: GestureDetector(
                   onTap: _tap,
-                  onPanUpdate: (d) =>
-                      setState(() => _pos = _clamp(pos + d.delta, area)),
+                  // Track the LIVE position (_pos), not the build-captured
+                  // one: several pan events land between frames, and applying
+                  // deltas to a stale position drops most of the movement —
+                  // Chirp would crawl behind the finger.
+                  onPanUpdate: (d) => setState(
+                    () => _pos = _clamp((_pos ?? pos) + d.delta, area),
+                  ),
                   onPanEnd: (_) {
                     // Snap to whichever side edge is nearer.
-                    final onLeft = pos.dx + _fpW / 2 < area.width / 2;
+                    final at = _pos ?? pos;
+                    final onLeft = at.dx + _fpW / 2 < area.width / 2;
                     setState(
                       () => _pos = _clamp(
-                        Offset(
-                          onLeft ? _pad : area.width - _fpW - _pad,
-                          pos.dy,
-                        ),
+                        Offset(onLeft ? _pad : area.width - _fpW - _pad, at.dy),
                         area,
                       ),
                     );
