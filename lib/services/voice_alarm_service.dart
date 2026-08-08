@@ -23,25 +23,27 @@ class VoiceAlarmService {
 
   bool _ready = false;
   StreamSubscription<AlarmSet>? _ringSub;
+  Set<int> _ringingIds = {};
+
+  /// Called after a dose alarm finishes ringing, so the owner can re-arm
+  /// tomorrow's occurrences (the engine's alarms are one-shot).
+  void Function()? onDoseAlarmFinished;
+
+  static bool _isDoseId(int id) =>
+      id >= baseId && id < baseId + Medicine.maxMedicines * Medicine.maxDoses;
 
   Future<void> init() async {
     try {
       await Alarm.init();
-      // When an alarm rings, immediately arm tomorrow's occurrence so daily
-      // doses keep ringing (works whenever the app process is alive; a fresh
-      // app start re-arms everything via sync()).
+      // Re-arm AFTER a dose alarm stops ringing — never while it rings:
+      // Alarm.set on a ringing id replaces it and silences the ring
+      // mid-alarm (the bug that made real doses seem broken while the
+      // test alarm worked).
       _ringSub = Alarm.ringing.listen((set) {
-        for (final a in set.alarms) {
-          if (a.id < baseId ||
-              a.id >= baseId + Medicine.maxMedicines * Medicine.maxDoses) {
-            continue;
-          }
-          Alarm.set(
-            alarmSettings: a.copyWith(
-              dateTime: a.dateTime.add(const Duration(days: 1)),
-            ),
-          );
-        }
+        final now = set.alarms.map((a) => a.id).toSet();
+        final stopped = _ringingIds.difference(now).where(_isDoseId);
+        _ringingIds = now;
+        if (stopped.isNotEmpty) onDoseAlarmFinished?.call();
       });
       _ready = true;
     } catch (e) {
@@ -55,10 +57,11 @@ class VoiceAlarmService {
   Future<void> sync(List<Medicine> meds) async {
     if (!_ready) return;
     try {
+      // Never touch an alarm that is ringing right now — stopping or
+      // re-setting it would cut the ring short.
       final existing = await Alarm.getAlarms();
       for (final a in existing) {
-        if (a.id >= baseId &&
-            a.id < baseId + Medicine.maxMedicines * Medicine.maxDoses) {
+        if (_isDoseId(a.id) && !_ringingIds.contains(a.id)) {
           await Alarm.stop(a.id);
         }
       }
@@ -68,9 +71,11 @@ class VoiceAlarmService {
         if (!med.alarmMode) continue;
         final doses = med.doses.take(Medicine.maxDoses).toList();
         for (var j = 0; j < doses.length; j++) {
+          final id = _idFor(i, j);
+          if (_ringingIds.contains(id)) continue;
           await Alarm.set(
             alarmSettings: AlarmSettings(
-              id: _idFor(i, j),
+              id: id,
               dateTime: _nextOccurrence(doses[j]),
               // The recorded voice rings as the alarm; null falls back to
               // the device's default alarm sound.
@@ -82,6 +87,7 @@ class VoiceAlarmService {
               volumeSettings: const VolumeSettings.fixed(
                 volume: 0.9,
                 volumeEnforced: true,
+                showSystemUI: false,
               ),
               notificationSettings: NotificationSettings(
                 title: '⏰💊 Medicine time!',
@@ -113,6 +119,7 @@ class VoiceAlarmService {
           volumeSettings: const VolumeSettings.fixed(
             volume: 0.9,
             volumeEnforced: true,
+            showSystemUI: false,
           ),
           notificationSettings: const NotificationSettings(
             title: '⏰ Test alarm',

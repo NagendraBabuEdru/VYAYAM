@@ -31,8 +31,11 @@ Future<void> main() async {
   final launch = await notifications.launchPayload();
   if (launch != null) notifications.onTap?.call(launch);
   // Voice alarms: ring alarm-mode doses with the recorded voice. The engine's
-  // alarms are one-shot, so every app start re-arms the next occurrences.
+  // alarms are one-shot, so re-arm on every app start and after each ring
+  // finishes (never during — re-setting a ringing id silences it).
   await VoiceAlarmService.instance.init();
+  VoiceAlarmService.instance.onDoseAlarmFinished = () =>
+      VoiceAlarmService.instance.sync(storage.loadMedicines());
   unawaited(VoiceAlarmService.instance.sync(storage.loadMedicines()));
   await MediaLibrary.init(); // scan bundled exercise clips
 
