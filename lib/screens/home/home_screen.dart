@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/exercise_library.dart';
+import '../../models/care_reminders.dart';
 import '../../models/checkins.dart';
 import '../../providers/app_state.dart';
 import '../../providers/step_tracker.dart';
@@ -9,15 +10,15 @@ import '../exercise/workout_player_screen.dart';
 import '../games/games_hub.dart';
 import '../planner/planner_screen.dart';
 import '../progress/progress_screen.dart';
+import '../rhythm/medicine_list_screen.dart';
 import '../settings/profile_settings_screen.dart';
 import 'home_shell.dart';
 
-/// The landing dashboard: a warm greeting, today's glance (steps / calories /
-/// streak), today's planned session, a daily energy check-in, and quick jumps
-/// into every pillar and the games. Keeps the app's "what now?" answer on one
-/// calm screen.
+/// The landing dashboard, health-first: a warm greeting, today's glance,
+/// medicines (tablets) front and centre, today's planned session, a daily
+/// energy check-in, and quick jumps into every pillar and the games.
 class HomeScreen extends StatelessWidget {
-  /// Switches the bottom-nav tab (Exercise 1, Nutrition 2, Rhythm 3, Yoga 4).
+  /// Switches the bottom-nav tab (Rhythm 1, Nutrition 2, Move & Mind 3).
   final ValueChanged<int> onNavigate;
   const HomeScreen({super.key, required this.onNavigate});
 
@@ -58,6 +59,8 @@ class HomeScreen extends StatelessWidget {
           ),
           Gap.s,
           const _GlanceRow(),
+          Gap.m,
+          const _MedicineCard(),
           Gap.m,
           _TodayPlanCard(),
           _MoodCard(),
@@ -157,6 +160,110 @@ class _GlanceRow extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------- Medicines (tablets) ----------------
+
+/// The health selling point, front and centre: the next tablet due today —
+/// or a nudge to set reminders up. Tapping opens the medicine list.
+class _MedicineCard extends StatelessWidget {
+  const _MedicineCard();
+
+  /// The next (medicine, dose) still due today, or null when none remain.
+  (Medicine, DoseTime)? _nextDose(List<Medicine> meds, DateTime now) {
+    (Medicine, DoseTime)? best;
+    var bestMinutes = 24 * 60;
+    for (final med in meds) {
+      for (final d in med.doses) {
+        final mins = d.hour * 60 + d.minute;
+        final nowMins = now.hour * 60 + now.minute;
+        if (mins >= nowMins && mins < bestMinutes) {
+          bestMinutes = mins;
+          best = (med, d);
+        }
+      }
+    }
+    return best;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AppState>();
+    final meds = state.medicines;
+    final scheme = Theme.of(context).colorScheme;
+
+    final Widget content;
+    if (meds.isEmpty) {
+      content = Row(
+        children: [
+          const Text('💊', style: TextStyle(fontSize: 26)),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Text(
+              'Never miss a tablet — set gentle medicine reminders '
+              'with your own voice.',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+          Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+        ],
+      );
+    } else {
+      final next = _nextDose(meds, DateTime.now());
+      final line = next == null
+          ? 'All of today’s doses are behind you ✅'
+          : '${next.$1.name} at '
+                '${TimeOfDay(hour: next.$2.hour, minute: next.$2.minute).format(context)}'
+                '${next.$1.alarmMode ? '  ⏰' : ''}';
+      content = Row(
+        children: [
+          const Text('💊', style: TextStyle(fontSize: 26)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  next == null ? 'Medicines' : 'Next tablet',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  line,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+        ],
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const MedicineListScreen())),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppTheme.rhythm.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppTheme.rhythm.withValues(alpha: 0.4)),
+          ),
+          child: content,
         ),
       ),
     );
@@ -360,11 +467,19 @@ class _QuickActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Health first: tablets, daily rhythm and food lead; movement follows.
     final actions = <_Action>[
-      _Action('🏃', 'Move', AppTheme.exercise, () => onNavigate(1)),
+      _Action(
+        '💊',
+        'Tablets',
+        AppTheme.rhythm,
+        () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const MedicineListScreen())),
+      ),
+      _Action('⏰', 'Rhythm', AppTheme.rhythm, () => onNavigate(1)),
       _Action('🥗', 'Eat well', AppTheme.nutrition, () => onNavigate(2)),
-      _Action('⏰', 'Rhythm', AppTheme.rhythm, () => onNavigate(3)),
-      _Action('🧘', 'Calm', AppTheme.yoga, () => onNavigate(4)),
+      _Action('🏃', 'Move & Mind', AppTheme.exercise, () => onNavigate(3)),
       _Action('🎮', 'Games', AppTheme.seed, () => showGamesHub(context)),
       _Action(
         '📅',

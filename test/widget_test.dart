@@ -92,10 +92,12 @@ void main() {
     expect(find.text('Hi Ravi 👋'), findsOneWidget);
     expect(find.text('Jump in'), findsOneWidget);
 
-    // Exercise pillar.
-    await tester.tap(find.byIcon(Icons.fitness_center_outlined));
+    // Rhythm pillar sits second — health leads.
+    await tester.tap(find.byIcon(Icons.schedule_outlined));
     await _pumpHome(tester);
-    expect(find.text('Move today'), findsOneWidget);
+    expect(find.text('Daily Rhythm'), findsOneWidget);
+    expect(find.text('Water breaks'), findsOneWidget);
+    expect(find.text('Medicine reminders'), findsOneWidget);
 
     // Nutrition pillar.
     await tester.tap(find.byIcon(Icons.restaurant_outlined));
@@ -103,15 +105,11 @@ void main() {
     expect(find.text("Today's energy"), findsOneWidget);
     expect(find.text('Healthy recipes'), findsOneWidget);
 
-    // Rhythm pillar.
-    await tester.tap(find.byIcon(Icons.schedule_outlined));
+    // Move & Mind combines Exercise and Yoga behind one tab.
+    await tester.tap(find.byIcon(Icons.fitness_center_outlined));
     await _pumpHome(tester);
-    expect(find.text('Daily Rhythm'), findsOneWidget);
-    expect(find.text('Water breaks'), findsOneWidget);
-    expect(find.text('Medicine reminders'), findsOneWidget);
-
-    // Mind & Yoga pillar.
-    await tester.tap(find.byIcon(Icons.self_improvement_outlined));
+    expect(find.text('Move today'), findsOneWidget);
+    await tester.tap(find.text('Mind & Yoga'));
     await _pumpHome(tester);
     expect(find.text('Breathing techniques'), findsOneWidget);
     expect(find.text('Box breathing'), findsOneWidget);

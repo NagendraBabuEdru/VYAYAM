@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
-import '../exercise/exercise_screen.dart';
 import '../games/games_hub.dart';
+import '../move/move_mind_screen.dart';
 import '../nutrition/nutrition_screen.dart';
 import '../rhythm/rhythm_screen.dart';
-import '../yoga/yoga_screen.dart';
 import 'home_screen.dart';
 
-/// The four pillars: Exercise • Nutrition • Daily Rhythm • Mind & Yoga.
-/// Age/gender personalisation happens *inside* each pillar, not here.
+/// Health-first navigation: the care pillars lead (Rhythm with its medicine
+/// reminders, then Nutrition), and Exercise + Mind & Yoga share one
+/// "Move & Mind" tab. Age/gender personalisation happens *inside* each
+/// pillar, not here.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -25,10 +26,9 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final pages = [
       HomeScreen(onNavigate: _go),
-      const ExerciseScreen(),
-      const NutritionScreen(),
       const RhythmScreen(),
-      const YogaScreen(),
+      const NutritionScreen(),
+      const MoveMindScreen(),
     ];
     return Scaffold(
       body: Stack(
@@ -47,9 +47,9 @@ class _HomeShellState extends State<HomeShell> {
             label: 'Home',
           ),
           NavigationDestination(
-            icon: Icon(Icons.fitness_center_outlined),
-            selectedIcon: Icon(Icons.fitness_center),
-            label: 'Exercise',
+            icon: Icon(Icons.schedule_outlined),
+            selectedIcon: Icon(Icons.schedule),
+            label: 'Rhythm',
           ),
           NavigationDestination(
             icon: Icon(Icons.restaurant_outlined),
@@ -57,14 +57,9 @@ class _HomeShellState extends State<HomeShell> {
             label: 'Nutrition',
           ),
           NavigationDestination(
-            icon: Icon(Icons.schedule_outlined),
-            selectedIcon: Icon(Icons.schedule),
-            label: 'Rhythm',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.self_improvement_outlined),
-            selectedIcon: Icon(Icons.self_improvement),
-            label: 'Mind & Yoga',
+            icon: Icon(Icons.fitness_center_outlined),
+            selectedIcon: Icon(Icons.fitness_center),
+            label: 'Move & Mind',
           ),
         ],
       ),

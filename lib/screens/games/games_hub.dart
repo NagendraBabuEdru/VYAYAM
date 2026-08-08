@@ -213,7 +213,7 @@ void _ngBreath(BuildContext c, ValueChanged<int>? nav) => Navigator.of(c).push(
   ),
 );
 void _ngMove(BuildContext c, ValueChanged<int>? nav) =>
-    nav != null ? nav(1) : showGamesHub(c);
+    nav != null ? nav(3) : showGamesHub(c); // Move & Mind tab
 void _ngEat(BuildContext c, ValueChanged<int>? nav) =>
     nav != null ? nav(2) : showGamesHub(c);
 
